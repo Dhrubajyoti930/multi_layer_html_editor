@@ -1,0 +1,117 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>Interactive Layered Editor (Fixed Focus)</title>
+    <style>
+        body { margin: 0; overflow: hidden; font-family: sans-serif; background: #fff; }
+        
+        #preview-container {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 1; pointer-events: none; /* Default to pass-through */
+        }
+
+        .layer-iframe {
+            position: absolute; top: 0; left: 0; width: 100%; height: 100%;
+            border: none; background: transparent;
+            pointer-events: auto; /* Allow the layer to be clicked */
+        }
+
+        #wrapper { 
+            position: fixed; top: 0; left: 0; width: 100%; height: 100vh;
+            z-index: 10; padding: 10px; pointer-events: none; 
+            overflow-y: auto; transition: opacity 0.2s;
+        }
+
+        /* When UI is hidden, we make sure the wrapper doesn't intercept ANY input */
+        .ui-hidden { 
+            opacity: 0 !important; 
+            visibility: hidden; /* This is key for focus */
+            pointer-events: none !important; 
+        }
+
+        .window {
+            background: #eee; border: 1px solid #999; width: 350px; 
+            margin: 10px; float: left; position: relative;
+            pointer-events: auto; clear: left; box-shadow: 5px 5px 15px rgba(0,0,0,0.1);
+        }
+
+        .window-header { padding: 8px; cursor: pointer; background: #ddd; display: flex; justify-content: space-between; }
+        textarea { width: 100%; height: 250px; display: block; box-sizing: border-box; font-family: monospace; font-size: 12px; border: none; padding: 8px; }
+        
+        .controls { position: fixed; bottom: 20px; right: 20px; z-index: 20; }
+        button { cursor: pointer; padding: 8px 15px; }
+        .hint { position: fixed; bottom: 10px; left: 10px; font-size: 11px; color: #666; z-index: 5; }
+    </style>
+</head>
+<body>
+
+    <div id="preview-container"></div>
+    <div id="wrapper"></div>
+
+    <div class="hint">TAB: Hide/Show UI | Click the screen to start movement</div>
+
+    <div id="controls-ui" class="controls">
+        <button onclick="add()">+ Add Layer</button>
+    </div>
+
+<script>
+    const wrapper = document.getElementById('wrapper');
+    const container = document.getElementById('preview-container');
+    const controls = document.getElementById('controls-ui');
+    let count = 0;
+
+    window.addEventListener('keydown', (e) => {
+        if (e.key === 'Tab') {
+            e.preventDefault();
+            const isHidden = wrapper.classList.toggle('ui-hidden');
+            controls.classList.toggle('ui-hidden');
+            
+            // IF hiding, remove focus from any textarea so keys go to the iframe
+            if (isHidden) {
+                document.activeElement.blur();
+            }
+        }
+    });
+
+    function add() {
+        const id = ++count;
+        const windowId = `w${id}`;
+        const iframeId = `ifr${id}`;
+        
+        const div = document.createElement('div');
+        div.className = 'window';
+        div.id = windowId;
+        div.innerHTML = `
+            <div class="window-header" onclick="this.parentNode.classList.toggle('hidden')">
+                <b>Layer ${id}</b> 
+                <button onclick="removeLayer('${windowId}', '${iframeId}')">X</button>
+            </div>
+            <textarea id="text-${id}" oninput="updateLayer('${id}')" spellcheck="false" placeholder="Paste full HTML..."></textarea>`;
+        wrapper.appendChild(div);
+
+        const ifr = document.createElement('iframe');
+        ifr.id = iframeId;
+        ifr.className = 'layer-iframe';
+        container.appendChild(ifr);
+    }
+
+    function updateLayer(id) {
+        const textarea = document.getElementById(`text-${id}`);
+        const ifr = document.getElementById(`ifr${id}`);
+        
+        // No auto-injected code anymore—pure source for maximum control
+        const code = textarea.value;
+        const blob = new Blob([code], { type: 'text/html' });
+        ifr.src = URL.createObjectURL(blob);
+    }
+
+    function removeLayer(winId, ifrId) {
+        document.getElementById(winId).remove();
+        document.getElementById(ifrId).remove();
+    }
+
+    add();
+</script>
+</body>
+</html>
